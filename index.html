@@ -264,7 +264,7 @@ td.slot:not(.out){cursor:cell;}
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="loginTitle" style="max-width:360px">
     <div class="dlg-h"><h3 id="loginTitle">관리자 로그인</h3><button class="x" data-close aria-label="닫기">×</button></div>
     <div class="dlg-b">
-      <div class="row"><label for="loginEmail">이메일</label><input type="text" id="loginEmail" autocomplete="username" inputmode="email"></div>
+      <div class="row"><label for="loginEmail">아이디</label><input type="text" id="loginEmail" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="예) admin"></div>
       <div class="row"><label for="loginPw">비밀번호</label><input type="password" id="loginPw" autocomplete="current-password"></div>
       <div class="err" id="loginErr"></div>
     </div>
@@ -513,6 +513,8 @@ const firebaseConfig = {
   appId: "1:717106625986:web:89ce3282780fd1b88eea5b"
 };
 // 다른 일정표와 같은 Firebase 프로젝트를 써도 겹치지 않도록 컬렉션 이름에 road 를 붙였어요.
+// 관리자 아이디 뒤에 자동으로 붙는 주소 (예: admin → admin@roadschedule.local)
+const ADMIN_DOMAIN = '@roadschedule.local';
 const COL_RES = 'roadRes', COL_APPR = 'roadAppr', COL_META = 'roadMeta';
 const FB_VER = '10.7.1';
 let FS = null, AU = null, auth = null;
@@ -571,7 +573,7 @@ function setRole() {
   const ab = $('adminBtn');
   if (me.mode === 'local') { el.textContent = '관리자 (체험)'; el.className = 'chip admin'; ab.hidden = true; return; }
   ab.hidden = false;
-  if (me.admin) { el.textContent = `관리자 · ${me.email || ''}`; el.className = 'chip admin'; ab.textContent = '로그아웃'; }
+  if (me.admin) { el.textContent = `관리자 · ${(me.email || '').replace(ADMIN_DOMAIN, '')}`; el.className = 'chip admin'; ab.textContent = '로그아웃'; }
   else { el.textContent = '신청자'; el.className = 'chip'; ab.textContent = '관리자 로그인'; }
 }
 function subscribeMonth() {
@@ -634,13 +636,14 @@ $('adminBtn').addEventListener('click', async () => {
   openOv('loginOv'); setTimeout(() => $('loginEmail').focus(), 50);
 });
 async function doLogin() {
-  const email = $('loginEmail').value.trim(), pw = $('loginPw').value;
-  if (!email || !pw) { $('loginErr').textContent = '이메일과 비밀번호를 입력해 주세요.'; return; }
+  const id = $('loginEmail').value.trim().toLowerCase(), pw = $('loginPw').value;
+  if (!id || !pw) { $('loginErr').textContent = '아이디와 비밀번호를 입력해 주세요.'; return; }
+  const email = id.includes('@') ? id : `${id}${ADMIN_DOMAIN}`;
   $('loginOk').disabled = true;
   try { await AU.signInWithEmailAndPassword(auth, email, pw); closeOv('loginOv'); toast('관리자로 로그인했어요.'); }
   catch (e) {
     const c = e.code || '';
-    $('loginErr').textContent = c.includes('invalid') || c.includes('wrong-password') || c.includes('user-not-found') ? '이메일 또는 비밀번호가 맞지 않아요.'
+    $('loginErr').textContent = c.includes('invalid') || c.includes('wrong-password') || c.includes('user-not-found') ? '아이디 또는 비밀번호가 맞지 않아요.'
       : c.includes('too-many-requests') ? '시도가 너무 많아요. 잠시 후 다시 해 주세요.'
       : c.includes('operation-not-allowed') ? 'Firebase 콘솔에서 이메일/비밀번호 로그인을 사용 설정해 주세요.'
       : '로그인하지 못했어요.';
@@ -941,7 +944,7 @@ async function openDetail(id, cell) {
     ['일정', esc(`총 ${r.cells.length}칸\n` + summarize(r.cells))],
     r.note ? ['비고', esc(r.note)] : null,
     mineNow ? ['신청', '내가 이 브라우저에서 신청한 예약'] : null,
-    ap && st !== 'pending' ? [st === 'approved' ? '승인' : '반려', esc(`${ap.byEmail || '관리자'}, ${new Date(ap.at).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })}`)] : null,
+    ap && st !== 'pending' ? [st === 'approved' ? '승인' : '반려', esc(`${(ap.byEmail || '관리자').replace(ADMIN_DOMAIN, '')}, ${new Date(ap.at).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })}`)] : null,
   ].filter(Boolean);
   $('detBody').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 
